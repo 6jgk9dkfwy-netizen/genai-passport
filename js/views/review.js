@@ -26,7 +26,7 @@ export function render(el) {
 
     el.querySelectorAll('.chip-btn').forEach(b => b.addEventListener('click', () => { filter = b.dataset.f; draw(); }));
     const start = el.querySelector('#start');
-    if (start) start.addEventListener('click', () => startSession(ids, '復習', '#/review'));
+    if (start) start.addEventListener('click', () => startSession(ids, '復習', '#/review', 'review'));
   };
   draw();
 }

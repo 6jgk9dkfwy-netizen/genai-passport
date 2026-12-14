@@ -9,8 +9,8 @@ import {
 // 実行中のセッション（メモリ上のみ。再読み込みすると選択画面に戻る）
 let session = null;
 
-export function startSession(ids, title, backHref) {
-  session = { title, backHref, items: shuffle(ids).map(makeItem), idx: 0, selected: [], answered: false, results: [] };
+export function startSession(ids, title, backHref, mode = 'practice') {
+  session = { title, backHref, mode, items: shuffle(ids).map(makeItem), idx: 0, selected: [], answered: false, results: [] };
   location.hash = '#/practice/run';
 }
 
@@ -115,7 +115,7 @@ function renderRun(el) {
         const ok = isCorrect(q, s.selected);
         s.results[s.idx] = ok;
         s.answered = true;
-        store.recordAnswer(item.id, ok, q.chapter);
+        store.recordAnswer(item.id, ok, q.chapter, s.mode);
         draw();
       });
     } else {
@@ -145,7 +145,7 @@ function renderRun(el) {
       </div>`;
     const retry = el.querySelector('#retry');
     if (retry) retry.addEventListener('click', () => {
-      startSession(wrongItems.map(i => i.id), '解き直し', s.backHref);
+      startSession(wrongItems.map(i => i.id), '解き直し', s.backHref, s.mode === 'review' ? 'review' : 'retry');
       renderRun(el);
     });
   };

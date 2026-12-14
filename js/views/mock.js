@@ -146,7 +146,7 @@ function renderRun(el) {
       byChapter[q.chapter] = byChapter[q.chapter] || [0, 0];
       byChapter[q.chapter][1] += 1;
       if (ok) byChapter[q.chapter][0] += 1;
-      store.recordAnswer(it.id, ok, q.chapter);
+      store.recordAnswer(it.id, ok, q.chapter, 'mock');
       return { id: it.id, order: it.order, selected: sel, ok };
     });
     const durationSec = Math.min(EXAM_MINUTES * 60, Math.round((Date.now() - m.startedAt) / 1000));

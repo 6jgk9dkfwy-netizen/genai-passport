@@ -1,5 +1,5 @@
 import { store, daysUntilExam, addDays } from '../store.js';
-import { chapterStats, reviewIds, escapeHtml, getQuestion } from '../quiz.js';
+import { chapterStats, reviewIds, escapeHtml, getQuestion, findSection } from '../quiz.js';
 import { todaySeconds, formatHM } from '../timer.js';
 
 function streakDays() {
@@ -21,7 +21,11 @@ function remainingTargetMinutes() {
   return total;
 }
 
-// 学習チャットに貼り付ける報告文を作る
+// 学習チャットに貼り付ける報告文を作る。どの問題を、どの方法で解き、正解したかがわかる形にする。
+function short(text, n = 20) {
+  return text.length > n ? text.slice(0, n) + '…' : text;
+}
+
 function buildReport() {
   const day = store.today();
   const log = store.data.studyLog[day] || { seconds: 0, answered: 0, correct: 0 };
@@ -32,27 +36,64 @@ function buildReport() {
   lines.push(log.answered
     ? `回答：${log.answered}問・正解${log.correct}問（${Math.round(log.correct / log.answered * 100)}%）`
     : '回答：0問');
-  if (log.byChapter) {
-    const parts = Object.keys(log.byChapter).sort().map(ch => {
-      const [ok, tot] = log.byChapter[ch];
-      return `第${ch}章 ${ok}/${tot}`;
+
+  // 解いた問題を、節・復習・模試ごとにまとめる（解いた順）
+  const answers = log.answers || [];
+  if (answers.length) {
+    const groups = new Map();
+    const mockWrong = [];
+    let mockTotal = 0, mockOk = 0;
+    answers.forEach(a => {
+      const q = getQuestion(a.id);
+      if (!q) return;
+      if (a.mode === 'mock') {
+        mockTotal += 1;
+        if (a.ok) mockOk += 1; else mockWrong.push(a.id);
+        return;
+      }
+      let key;
+      if (a.mode === 'review') key = '復習';
+      else if (a.mode === 'retry') key = '解き直し';
+      else {
+        const f = findSection(q.section);
+        key = f ? `${f.section.id} ${f.section.title}` : `第${q.chapter}章`;
+      }
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(`${a.id}${a.ok ? '○' : '×'}`);
     });
-    lines.push(`章別：${parts.join('／')}`);
+    lines.push('', '■ 解いた問題（○正解 ×不正解）');
+    groups.forEach((items, key) => lines.push(`${key}：${items.join(' ')}`));
+    if (mockTotal) {
+      lines.push(`模試：${mockTotal}問中${mockOk}問正解` + (mockWrong.length ? `（間違い：${mockWrong.join(' ')}）` : ''));
+    }
   }
-  const mocks = store.data.mockResults.filter(r => {
+  const untracked = log.answered - answers.length;
+  if (untracked > 0) lines.push(`※ 内訳が記録されていない回答：${untracked}問（アプリ更新前の分）`);
+
+  // くり返し間違えている問題（今日解いたもののうち、まだ克服していないもの）
+  const todayIds = [...new Set(answers.map(a => a.id))];
+  const repeated = todayIds.map(id => ({ id, p: store.progressOf(id) }))
+    .filter(({ p }) => p.wrongActive && p.attempts - p.correct >= 2);
+  if (repeated.length) {
+    lines.push('', '■ 2回以上間違えている問題');
+    repeated.forEach(({ id, p }) => {
+      const q = getQuestion(id);
+      lines.push(`${id}（${short(q.question)}）×${p.attempts - p.correct}回`);
+    });
+  }
+
+  const rest = reviewIds();
+  lines.push('', `■ 復習リストの残り：${rest.length}問`);
+  if (rest.length) lines.push(rest.join(' '));
+
+  // 模試の結果（今日受けたもの）
+  store.data.mockResults.filter(r => {
     const t = new Date(r.date);
     return t.getFullYear() === Number(day.slice(0, 4)) && t.getMonth() + 1 === m && t.getDate() === d;
+  }).forEach(r => {
+    const by = Object.keys(r.byChapter).sort().map(ch => `第${ch}章 ${r.byChapter[ch][0]}/${r.byChapter[ch][1]}`).join('／');
+    lines.push('', `■ 模試の結果：${r.score}/${r.total}（${Math.round(r.score / r.total * 100)}%）`, by);
   });
-  mocks.forEach(r => lines.push(`模試：${r.score}/${r.total}（${Math.round(r.score / r.total * 100)}%）`));
-  const wrong = log.wrong || [];
-  if (wrong.length) {
-    lines.push(`間違えた問題（${wrong.length}問）：`);
-    wrong.forEach(id => {
-      const q = getQuestion(id);
-      if (q) lines.push(`・${id} ${q.question.length > 28 ? q.question.slice(0, 28) + '…' : q.question}`);
-    });
-  }
-  lines.push(`復習リストの残り：${reviewIds().length}問`);
   return lines.join('\n');
 }
 
