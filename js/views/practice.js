@@ -115,7 +115,7 @@ function renderRun(el) {
         const ok = isCorrect(q, s.selected);
         s.results[s.idx] = ok;
         s.answered = true;
-        store.recordAnswer(item.id, ok);
+        store.recordAnswer(item.id, ok, q.chapter);
         draw();
       });
     } else {

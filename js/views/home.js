@@ -1,5 +1,5 @@
 import { store, daysUntilExam, addDays } from '../store.js';
-import { chapterStats, reviewIds, escapeHtml } from '../quiz.js';
+import { chapterStats, reviewIds, escapeHtml, getQuestion } from '../quiz.js';
 import { todaySeconds, formatHM } from '../timer.js';
 
 function streakDays() {
@@ -19,6 +19,41 @@ function remainingTargetMinutes() {
   let day = store.today();
   for (let i = 0; i < left; i++) { total += store.targetMinutes(day); day = addDays(day, 1); }
   return total;
+}
+
+// 学習チャットに貼り付ける報告文を作る
+function buildReport() {
+  const day = store.today();
+  const log = store.data.studyLog[day] || { seconds: 0, answered: 0, correct: 0 };
+  const [, m, d] = day.split('-').map(Number);
+  const dow = '日月火水木金土'[new Date().getDay()];
+  const lines = [`【${m}/${d}（${dow}）学習報告】`];
+  lines.push(`学習時間：${formatHM(todaySeconds())}（目標${store.targetMinutes(day)}分）`);
+  lines.push(log.answered
+    ? `回答：${log.answered}問・正解${log.correct}問（${Math.round(log.correct / log.answered * 100)}%）`
+    : '回答：0問');
+  if (log.byChapter) {
+    const parts = Object.keys(log.byChapter).sort().map(ch => {
+      const [ok, tot] = log.byChapter[ch];
+      return `第${ch}章 ${ok}/${tot}`;
+    });
+    lines.push(`章別：${parts.join('／')}`);
+  }
+  const mocks = store.data.mockResults.filter(r => {
+    const t = new Date(r.date);
+    return t.getFullYear() === Number(day.slice(0, 4)) && t.getMonth() + 1 === m && t.getDate() === d;
+  });
+  mocks.forEach(r => lines.push(`模試：${r.score}/${r.total}（${Math.round(r.score / r.total * 100)}%）`));
+  const wrong = log.wrong || [];
+  if (wrong.length) {
+    lines.push(`間違えた問題（${wrong.length}問）：`);
+    wrong.forEach(id => {
+      const q = getQuestion(id);
+      if (q) lines.push(`・${id} ${q.question.length > 28 ? q.question.slice(0, 28) + '…' : q.question}`);
+    });
+  }
+  lines.push(`復習リストの残り：${reviewIds().length}問`);
+  return lines.join('\n');
 }
 
 export function render(el) {
@@ -48,6 +83,9 @@ export function render(el) {
         <div><span class="stat">${streakDays()}<small>日</small></span><span class="stat-label">連続学習</span></div>
       </div>
       <div class="meter" role="progressbar" aria-label="今日の目標の達成度" aria-valuemin="0" aria-valuemax="100" id="today-meter"><div class="meter-fill"></div></div>
+      <button class="btn block report-btn" id="report">今日の報告をコピー</button>
+      <p class="hint" id="report-msg" role="status"></p>
+      <textarea class="report-text" id="report-text" rows="8" readonly hidden></textarea>
     </section>
 
     ${mockSaved ? `<a class="btn block warn" href="#/mock/run">中断中の模擬試験を再開する</a>` : ''}
@@ -82,5 +120,22 @@ export function render(el) {
   };
   update();
   const t = setInterval(update, 5000);
+
+  el.querySelector('#report').addEventListener('click', async () => {
+    const text = buildReport();
+    const msg = el.querySelector('#report-msg');
+    const area = el.querySelector('#report-text');
+    try {
+      await navigator.clipboard.writeText(text);
+      msg.textContent = 'コピーしました。学習用のチャットに貼り付けて送ってください。';
+      area.hidden = true;
+    } catch {
+      // コピーできない環境では、文章を表示して手動でコピーしてもらう
+      area.value = text;
+      area.hidden = false;
+      area.select();
+      msg.textContent = '自動でコピーできませんでした。下の文章を長押ししてコピーしてください。';
+    }
+  });
   return () => clearInterval(t);
 }

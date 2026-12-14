@@ -248,3 +248,7 @@ details summary { cursor: pointer; color: var(--primary); font-weight: 700; font
 @media (min-width: 560px) {
   .tiles { grid-template-columns: repeat(4, 1fr); }
 }
+
+/* 報告コピー */
+.report-btn { margin: 14px 0 0; }
+.report-text { width: 100%; margin-top: 6px; font: inherit; font-size: 13px; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px; }

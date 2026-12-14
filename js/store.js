@@ -45,7 +45,7 @@ export const store = {
   },
 
   // 1問の解答結果を記録する。2回連続正解で「克服済み」として復習リストから外す。
-  recordAnswer(id, isCorrect) {
+  recordAnswer(id, isCorrect, chapter) {
     const p = { ...this.progressOf(id) };
     p.attempts += 1;
     if (isCorrect) {
@@ -63,6 +63,16 @@ export const store = {
     const log = data.studyLog[day] || { seconds: 0, answered: 0, correct: 0 };
     log.answered += 1;
     if (isCorrect) log.correct += 1;
+    // 報告用：章ごとの成績と、その日に間違えた問題
+    if (chapter) {
+      log.byChapter = log.byChapter || {};
+      const c = log.byChapter[chapter] || [0, 0];
+      c[1] += 1;
+      if (isCorrect) c[0] += 1;
+      log.byChapter[chapter] = c;
+    }
+    log.wrong = log.wrong || [];
+    if (!isCorrect && !log.wrong.includes(id)) log.wrong.push(id);
     data.studyLog[day] = log;
     save();
   },
