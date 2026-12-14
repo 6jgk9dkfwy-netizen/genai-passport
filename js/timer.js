@@ -2,7 +2,7 @@
 
 import { store } from './store.js';
 
-const IDLE_LIMIT_MS = 2 * 60 * 1000; // 2分間操作がなければ計測を止める
+const IDLE_LIMIT_MS = 5 * 60 * 1000; // 5分間操作がなければ計測を止める（テキストを読む時間を考慮）
 let lastActivity = Date.now();
 let pending = 0;
 

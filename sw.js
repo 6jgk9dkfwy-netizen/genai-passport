@@ -1,5 +1,5 @@
 // オフライン用のキャッシュ。ファイルを更新したら VERSION を上げる。
-const VERSION = 'v2';
+const VERSION = 'v3';
 const CACHE = `gap-${VERSION}`;
 const FILES = [
   './',
@@ -34,19 +34,17 @@ self.addEventListener('activate', e => {
   );
 });
 
-// データ（JSON）はネットワーク優先で最新を取り、つながらなければキャッシュ。
-// それ以外はキャッシュ優先。
+// 電波があるときは常に最新のファイルを取りに行き、保存し直す。
+// つながらないとき（電車のトンネルなど）だけ、保存した版を使う。
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
-
-  if (url.pathname.endsWith('.json')) {
-    e.respondWith(
-      fetch(e.request)
-        .then(res => { const copy = res.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); return res; })
-        .catch(() => caches.match(e.request))
-    );
-    return;
-  }
-  e.respondWith(caches.match(e.request, { ignoreSearch: true }).then(hit => hit || fetch(e.request)));
+  e.respondWith(
+    fetch(e.request, { cache: 'no-cache' })
+      .then(res => {
+        if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); }
+        return res;
+      })
+      .catch(() => caches.match(e.request, { ignoreSearch: true }))
+  );
 });

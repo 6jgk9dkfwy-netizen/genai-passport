@@ -54,7 +54,21 @@ async function main() {
   route();
 
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('sw.js').catch(() => {});
+    // 新しい版に切り替わったら、一度だけ画面を読み込み直す（初回インストール時は除く）
+    const hadController = !!navigator.serviceWorker.controller;
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController || reloaded) return;
+      reloaded = true;
+      flush();
+      location.reload();
+    });
+    navigator.serviceWorker.register('sw.js').then(reg => {
+      // アプリに戻ってくるたびに、新しい版がないか確認する
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') reg.update().catch(() => {});
+      });
+    }).catch(() => {});
   }
 }
 
