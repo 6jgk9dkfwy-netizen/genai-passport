@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#2f5bd3">
+  <meta name="description" content="生成AIパスポート（2027年2月試験・新シラバス）の学習アプリ">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="AIパス学習">
+  <title>生成AIパスポート学習</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1 id="page-title">ホーム</h1>
+  </header>
+
+  <main id="view" aria-live="polite"></main>
+
+  <nav class="tabbar" aria-label="メインメニュー">
+    <a href="#/home" data-tab="home"><span class="ico" aria-hidden="true">🏠</span>ホーム</a>
+    <a href="#/practice" data-tab="practice"><span class="ico" aria-hidden="true">✏️</span>演習</a>
+    <a href="#/mock" data-tab="mock"><span class="ico" aria-hidden="true">⏱️</span>模試</a>
+    <a href="#/text" data-tab="text"><span class="ico" aria-hidden="true">📖</span>テキスト</a>
+    <a href="#/log" data-tab="log"><span class="ico" aria-hidden="true">📊</span>記録</a>
+  </nav>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
