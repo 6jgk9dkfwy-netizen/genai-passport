@@ -26,24 +26,40 @@ function short(text, n = 20) {
   return text.length > n ? text.slice(0, n) + '…' : text;
 }
 
+// 前回「今日の報告をコピー」を押したところから後の分だけで、報告文を作る。
+// 返り値の mark は、コピーできたときに区切りとして保存する。
 function buildReport() {
   const day = store.today();
   const log = store.data.studyLog[day] || { seconds: 0, answered: 0, correct: 0 };
+  const reports = log.reports || [];
+  const prev = reports[reports.length - 1] || { at: 0, answersIdx: 0, answered: 0, correct: 0, seconds: 0 };
+  const answers = log.answers || [];
+  const nowSec = todaySeconds();
+  const seg = {
+    answers: answers.slice(prev.answersIdx),
+    answered: log.answered - prev.answered,
+    correct: log.correct - prev.correct,
+    seconds: Math.max(0, nowSec - prev.seconds),
+  };
+  // 前回の報告から何もしていなければ、前回の報告をもう一度出す（押し直し・貼り損ね用）
+  if (reports.length && seg.answered === 0 && seg.seconds < 60 && prev.text) {
+    return { text: prev.text, mark: null, again: true };
+  }
+  const no = reports.length + 1;
   const [, m, d] = day.split('-').map(Number);
   const dow = '日月火水木金土'[new Date().getDay()];
-  const lines = [`【${m}/${d}（${dow}）学習報告】`];
-  lines.push(`学習時間：${formatHM(todaySeconds())}（目標${store.targetMinutes(day)}分）`);
-  lines.push(log.answered
-    ? `回答：${log.answered}問・正解${log.correct}問（${Math.round(log.correct / log.answered * 100)}%）`
+  const lines = [`【${m}/${d}（${dow}）学習報告・${no}回目】`];
+  lines.push(`学習時間：${formatHM(seg.seconds)}`);
+  lines.push(seg.answered
+    ? `回答：${seg.answered}問・正解${seg.correct}問（${Math.round(seg.correct / seg.answered * 100)}%）`
     : '回答：0問');
 
   // 解いた問題を、節・復習・模試ごとにまとめる（解いた順）
-  const answers = log.answers || [];
-  if (answers.length) {
+  if (seg.answers.length) {
     const groups = new Map();
     const mockWrong = [];
     let mockTotal = 0, mockOk = 0;
-    answers.forEach(a => {
+    seg.answers.forEach(a => {
       const q = getQuestion(a.id);
       if (!q) return;
       if (a.mode === 'mock') {
@@ -67,12 +83,12 @@ function buildReport() {
       lines.push(`模試：${mockTotal}問中${mockOk}問正解` + (mockWrong.length ? `（間違い：${mockWrong.join(' ')}）` : ''));
     }
   }
-  const untracked = log.answered - answers.length;
+  const untracked = seg.answered - seg.answers.length;
   if (untracked > 0) lines.push(`※ 内訳が記録されていない回答：${untracked}問（アプリ更新前の分）`);
 
-  // くり返し間違えている問題（今日解いたもののうち、まだ克服していないもの）
-  const todayIds = [...new Set(answers.map(a => a.id))];
-  const repeated = todayIds.map(id => ({ id, p: store.progressOf(id) }))
+  // くり返し間違えている問題（今回解いたもののうち、まだ克服していないもの）
+  const segIds = [...new Set(seg.answers.map(a => a.id))];
+  const repeated = segIds.map(id => ({ id, p: store.progressOf(id) }))
     .filter(({ p }) => p.wrongActive && p.attempts - p.correct >= 2);
   if (repeated.length) {
     lines.push('', '■ 2回以上間違えている問題');
@@ -86,15 +102,25 @@ function buildReport() {
   lines.push('', `■ 復習リストの残り：${rest.length}問`);
   if (rest.length) lines.push(rest.join(' '));
 
-  // 模試の結果（今日受けたもの）
+  // 模試の結果（前回の報告より後に受けたもの）
   store.data.mockResults.filter(r => {
     const t = new Date(r.date);
-    return t.getFullYear() === Number(day.slice(0, 4)) && t.getMonth() + 1 === m && t.getDate() === d;
+    return t.getTime() > prev.at && t.toDateString() === new Date().toDateString();
   }).forEach(r => {
     const by = Object.keys(r.byChapter).sort().map(ch => `第${ch}章 ${r.byChapter[ch][0]}/${r.byChapter[ch][1]}`).join('／');
     lines.push('', `■ 模試の結果：${r.score}/${r.total}（${Math.round(r.score / r.total * 100)}%）`, by);
   });
-  return lines.join('\n');
+
+  // 今日の合計（何回かに分けて報告した日のため）
+  if (reports.length) {
+    const rate = log.answered ? `（${Math.round(log.correct / log.answered * 100)}%）` : '';
+    lines.push('', `■ 今日の合計：${formatHM(nowSec)}（目標${store.targetMinutes(day)}分）・${log.answered}問中${log.correct}問正解${rate}`);
+  }
+  const text = lines.join('\n');
+  return {
+    text,
+    mark: { at: Date.now(), answersIdx: answers.length, answered: log.answered, correct: log.correct, seconds: nowSec, text },
+  };
 }
 
 export function render(el) {
@@ -125,6 +151,7 @@ export function render(el) {
       </div>
       <div class="meter" role="progressbar" aria-label="今日の目標の達成度" aria-valuemin="0" aria-valuemax="100" id="today-meter"><div class="meter-fill"></div></div>
       <button class="btn block report-btn" id="report">今日の報告をコピー</button>
+      <p class="hint">押すたびに、前回押してから後に解いた分だけを報告にします。</p>
       <p class="hint" id="report-msg" role="status"></p>
       <textarea class="report-text" id="report-text" rows="8" readonly hidden></textarea>
     </section>
@@ -163,19 +190,22 @@ export function render(el) {
   const t = setInterval(update, 5000);
 
   el.querySelector('#report').addEventListener('click', async () => {
-    const text = buildReport();
+    const { text, mark, again } = buildReport();
     const msg = el.querySelector('#report-msg');
     const area = el.querySelector('#report-text');
+    // ここで区切る：次の報告は、この後に解いた分だけになる
+    if (mark) store.markReport(mark);
+    const note = again ? '前回の報告から学習していないので、前回の報告をもう一度出しました。' : '';
     try {
       await navigator.clipboard.writeText(text);
-      msg.textContent = 'コピーしました。学習用のチャットに貼り付けて送ってください。';
+      msg.textContent = note + 'コピーしました。学習用のチャットに貼り付けて送ってください。';
       area.hidden = true;
     } catch {
       // コピーできない環境では、文章を表示して手動でコピーしてもらう
       area.value = text;
       area.hidden = false;
       area.select();
-      msg.textContent = '自動でコピーできませんでした。下の文章を長押ししてコピーしてください。';
+      msg.textContent = note + '自動でコピーできませんでした。下の文章を長押ししてコピーしてください。';
     }
   });
   return () => clearInterval(t);

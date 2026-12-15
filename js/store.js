@@ -96,6 +96,17 @@ export const store = {
     save();
   },
 
+  // 報告の区切り：「今日の報告をコピー」を押した時点を記録する。
+  // 次の報告には、この区切りより後に解いた分だけを出す。
+  markReport(mark) {
+    const day = this.today();
+    const log = data.studyLog[day] || { seconds: 0, answered: 0, correct: 0 };
+    log.reports = log.reports || [];
+    log.reports.push(mark);
+    data.studyLog[day] = log;
+    save();
+  },
+
   addMockResult(r) {
     data.mockResults.push(r);
     data.mockInProgress = null;

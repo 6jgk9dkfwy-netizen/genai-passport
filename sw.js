@@ -1,5 +1,5 @@
 // オフライン用のキャッシュ。ファイルを更新したら VERSION を上げる。
-const VERSION = 'v4';
+const VERSION = 'v5';
 const CACHE = `gap-${VERSION}`;
 const FILES = [
   './',
