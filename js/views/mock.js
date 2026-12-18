@@ -2,7 +2,7 @@
 
 import { store } from '../store.js';
 import {
-  getQuestions, getQuestion, getChapters, makeItem, shuffle, isCorrect,
+  getQuestions, getQuestion, getChapters, makeItem, shuffle, isCorrect, getFreshMockQuestions,
   renderQuestionHtml, readSelection, answerLabels, escapeHtml
 } from '../quiz.js';
 import { keepAlive, formatMMSS } from '../timer.js';
@@ -10,9 +10,11 @@ import { keepAlive, formatMMSS } from '../timer.js';
 const EXAM_QUESTIONS = 60;
 const EXAM_MINUTES = 60;
 
-// 問題が60問を超えたら、章ごとに均等に抽出する
+// 問題が60問を超えたら、章ごとに均等に抽出する。
+// まだ出ていない模試専用の問題が60問以上あれば、その中から出す（初見の問題で実力を測る）。
 function pickExamIds() {
-  const all = getQuestions();
+  const fresh = getFreshMockQuestions();
+  const all = fresh.length >= EXAM_QUESTIONS ? fresh : getQuestions();
   if (all.length <= EXAM_QUESTIONS) return shuffle(all.map(q => q.id));
   const chapters = getChapters();
   const per = Math.floor(EXAM_QUESTIONS / chapters.length);
@@ -39,6 +41,9 @@ function renderStart(el) {
     <section class="card">
       <h2 class="card-title">模擬試験</h2>
       <p>${n}問・${EXAM_MINUTES}分。本番と同じく、時間内に全問に回答します。</p>
+      ${getFreshMockQuestions().length >= EXAM_QUESTIONS
+        ? `<p class="hint">まだ一度も出ていない<strong>初見の問題</strong>から出題します（模試専用の問題：残り${getFreshMockQuestions().length}問）。受けたあとは、演習や復習にも出るようになります。</p>`
+        : `<p class="hint">初見の模試専用の問題が足りないため、これまでの問題から出題します。</p>`}
       <ul class="plain-list small">
         <li>問題番号の一覧から、好きな問題に移動できます</li>
         <li>迷った問題には「見直し」の印を付けられます</li>

@@ -1,4 +1,4 @@
-import { getChapters, getQuestions, findSection, escapeHtml } from '../quiz.js';
+import { getChapters, getPracticeQuestions, findSection, escapeHtml } from '../quiz.js';
 import { startSession } from './practice.js';
 
 // テキスト本文用の簡易Markdown（見出し・箇条書き・番号付きリスト・太字のみ）
@@ -48,7 +48,7 @@ function renderSection(el, secId, ctx) {
   const i = all.findIndex(s => s.id === secId);
   const prev = all[i - 1];
   const next = all[i + 1];
-  const qIds = getQuestions().filter(q => q.section === secId).map(q => q.id);
+  const qIds = getPracticeQuestions().filter(q => q.section === secId).map(q => q.id);
 
   el.innerHTML = `
     <a class="link back" href="#/text">← 目次へ</a>

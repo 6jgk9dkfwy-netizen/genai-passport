@@ -2,7 +2,7 @@
 
 import { store } from '../store.js';
 import {
-  getQuestions, getChapters, getQuestion, makeItem, shuffle, isCorrect,
+  getPracticeQuestions, getChapters, getQuestion, makeItem, shuffle, isCorrect,
   renderQuestionHtml, readSelection, answerLabels, escapeHtml
 } from '../quiz.js';
 
@@ -54,7 +54,7 @@ function renderSelect(el) {
   const pick = () => {
     const scope = el.querySelector('input[name=scope]:checked').value;
     const mode = el.querySelector('input[name=mode]:checked').value;
-    let qs = getQuestions().filter(q => scope === 'all' || q.chapter === Number(scope));
+    let qs = getPracticeQuestions().filter(q => scope === 'all' || q.chapter === Number(scope));
     if (mode === 'new') qs = qs.filter(q => store.progressOf(q.id).attempts === 0);
     if (mode === 'weak') qs = qs.filter(q => { const p = store.progressOf(q.id); return p.attempts > 0 && p.correct / p.attempts < 0.5; });
     return qs.map(q => q.id);

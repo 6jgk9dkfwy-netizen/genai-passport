@@ -13,6 +13,12 @@ export async function loadData() {
 }
 
 export const getQuestions = () => questions;
+
+// 模試専用の問題（pool: "mock"）は、模試で一度出るまで演習・復習・テキストに出さない。
+// 初めて見る問題で実力を測るため。
+export const isLockedForPractice = q => q.pool === 'mock' && store.progressOf(q.id).attempts === 0;
+export const getPracticeQuestions = () => questions.filter(q => !isLockedForPractice(q));
+export const getFreshMockQuestions = () => questions.filter(isLockedForPractice);
 export const getChapters = () => chapters;
 export const getQuestion = id => questions.find(q => q.id === id);
 export const getChapter = id => chapters.find(c => c.id === id);
@@ -100,7 +106,7 @@ import { store } from './store.js';
 
 export function chapterStats() {
   return chapters.map(ch => {
-    const qs = questions.filter(q => q.chapter === ch.id);
+    const qs = getPracticeQuestions().filter(q => q.chapter === ch.id);
     let attempts = 0, correct = 0, tried = 0;
     qs.forEach(q => {
       const p = store.progressOf(q.id);
